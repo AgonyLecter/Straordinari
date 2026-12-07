@@ -48,7 +48,10 @@ function save() { try { G.last = Date.now(); localStorage.setItem(KEY, JSON.stri
 function revive(o) { if (o && typeof o === 'object') for (const k in o) { if (o[k] === '__neg') o[k] = NEG; else revive(o[k]); } return o; }
 G = revive(load());
 let fresh = false;
+let combo = 0, comboIdle = 9, numBump = 0, dispL = NEG, gold = null, goldNext = 35;
+const rings = [], flies = [], buffs = { prod: { until: 0, mul: 1 }, tap: { until: 0, mul: 1 } };
 if (!G) { G = E.newGame(); fresh = true; addMail(welcomeOf(1), 'w1'); }
+G.fx = { prod: 0, tap: 0, combo: 0 };
 
 function addMail(m, id, silent) {
   if (id && G.s.mail.some(x => x.id === id)) return;
@@ -131,11 +134,58 @@ function drawBG(t) {
   const rg = c.createRadialGradient(hg.x, hg.y, 4, hg.x, hg.y, hg.s * 0.7);
   rg.addColorStop(0, `hsla(${h},96%,62%,${glow})`); rg.addColorStop(1, `hsla(${h},96%,62%,0)`);
   c.fillStyle = rg; c.fillRect(hg.x - hg.s, hg.y - hg.s, hg.s * 2, hg.s * 2);
+  if (buffs.prod.until > tNow || combo > 0.98) { // raggi di gloria
+    c.save(); c.translate(hg.x, hg.y); c.rotate(t * 0.5); c.fillStyle = `hsla(${h},96%,70%,.13)`;
+    for (let i = 0; i < 12; i++) { c.rotate(Math.PI / 6); c.beginPath(); c.moveTo(0, 0); c.lineTo(hg.s, -hg.s * 0.14); c.lineTo(hg.s, hg.s * 0.14); c.closePath(); c.fill(); }
+    c.restore();
+  }
+  drawHeap(c, pr, def);
   heroOut = A.HEROES[def.art](c, hg.x, hg.y, hg.s, t, kick, pr, ACC, { marks: G.s.taps });
+  drawWorkers(c, t, hg);
   c.restore();
   // vignetta
   const vg = c.createRadialGradient(W / 2, H * 0.45, Math.min(W, H) * 0.3, W / 2, H * 0.45, Math.max(W, H) * 0.8);
   vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.55)'); c.fillStyle = vg; c.fillRect(0, 0, W, H);
+}
+
+/* la carta (o quello che è) che si accumula sul pavimento */
+let heapCache = null, heapKey = '';
+function drawHeap(c, pr, def) {
+  const key = G.L + '|' + Math.round(stageR.w) + 'x' + Math.round(stageR.h);
+  if (key !== heapKey) {
+    heapKey = key; const R = A.seeded(G.L * 13 + 5); heapCache = [];
+    for (let i = 0; i < 110; i++) {
+      const side = i % 2, u = Math.pow(R(), 0.8), mw = stageR.w * 0.36, mh = stageR.h * 0.34;
+      const x = side ? stageR.x + stageR.w - u * mw : stageR.x + u * mw;
+      const lim = mh * Math.pow(1 - u, 1.3) * (0.35 + 0.65 * (i / 110));
+      heapCache.push({ x, y: stageR.y + stageR.h + 6 - R() * lim, r: (R() - 0.5) * 2.4, sz: 6 + R() * 5, hue: R() * 360 });
+    }
+    heapCache.sort((a, b) => a.y - b.y);
+  }
+  const n = Math.floor(110 * Math.min(1, pr * 1.15)), type = A.PTYPE[def.art] || 'star';
+  for (let i = 0; i < heapCache.length; i++) {
+    const p = heapCache[i]; if ((i * 7919) % 110 >= n) continue;
+    c.save(); c.translate(p.x, p.y); c.rotate(p.r); A.drawPart(c, type, p.sz, ACC, p.hue); c.restore();
+  }
+}
+/* il personale che riempie la stanza */
+let crowd = null, crowdKey = '';
+function drawWorkers(c, t, hg) {
+  if (G.L > 8) return;
+  const n = Math.min(34, G.s.gens[0].b + Math.min(6, G.s.gens[1].b));
+  if (!n) return;
+  const key = G.L + '|' + Math.round(stageR.w);
+  if (key !== crowdKey) { crowdKey = key; const R = A.seeded(G.L * 7 + 1); crowd = []; for (let i = 0; i < 34; i++) crowd.push({ hx: stageR.x + 20 + R() * (stageR.w - 40), yb: 0.66 + R() * 0.2, sp: 0.35 + R() * 0.5, ph: R() * 6.28, tx: (R() - 0.5) * 0.5 }); }
+  const sc = G.L <= 2 ? 1.45 : G.L <= 4 ? 1.2 : 1.0, list = [];
+  for (let i = 0; i < n; i++) {
+    const w = crowd[i], f = (Math.sin(t * w.sp + w.ph) + 1) / 2, tx = hg.x + w.tx * hg.s;
+    const x = w.hx + (tx - w.hx) * f * 0.55, vel = Math.cos(t * w.sp + w.ph);
+    list.push({ x, y: stageR.y + stageR.h * w.yb, walk: Math.abs(vel) > 0.25, carry: vel > 0, ph: w.ph, dir: (tx - w.hx) * vel });
+  }
+  list.sort((a, b) => a.y - b.y).forEach(p => {
+    c.save(); c.translate(p.x, 0); if (p.dir < 0) c.scale(-1, 1);
+    A.person(c, 0, p.y, sc * (0.85 + (p.y - stageR.y) / stageR.h * 0.25), t, p.ph, ACC, p.carry, p.walk); c.restore();
+  });
 }
 
 let cracks = null, crackK = 0, flash = 0, snap = null, snapK = -1;
@@ -169,6 +219,20 @@ function drawFX(dt) {
     c.shadowBlur = 0;
   }
   c.restore();
+  for (let i = rings.length - 1; i >= 0; i--) {
+    const r = rings[i]; r.life += dt * (r.big ? 1.6 : 2.6); if (r.life > 1) { rings.splice(i, 1); continue; }
+    c.strokeStyle = r.big ? '#fff' : ACC; c.globalAlpha = 1 - r.life; c.lineWidth = (r.big ? 7 : 4) * (1 - r.life) + 1;
+    c.beginPath(); c.arc(r.x, r.y, 10 + r.life * (r.big ? 140 : 60), 0, Math.PI * 2); c.stroke();
+  }
+  c.globalAlpha = 1;
+  for (let i = flies.length - 1; i >= 0; i--) {
+    const f = flies[i]; f.t += dt; if (f.t < 0) continue; const k = f.t / f.dur;
+    if (k >= 1) { flies.splice(i, 1); kick = Math.max(kick, 0.7); spawn(heroOut.x, heroOut.y, 1, 300, 250); continue; }
+    const tx = heroOut.x, ty = heroOut.y, mx = (f.x0 + tx) / 2 + (f.x0 > tx ? 60 : -60), my = Math.min(f.y0, ty) - 120;
+    const x = (1 - k) * (1 - k) * f.x0 + 2 * (1 - k) * k * mx + k * k * tx, y = (1 - k) * (1 - k) * f.y0 + 2 * (1 - k) * k * my + k * k * ty;
+    c.fillStyle = ACC; c.strokeStyle = '#000'; c.lineWidth = 2; c.save(); c.translate(x, y); c.rotate(k * 8); c.fillRect(-6, -6, 12, 12); c.strokeRect(-6, -6, 12, 12); c.restore();
+  }
+  if (gold) A.golden(c, gold.x, gold.y, 26, tNow);
   if (snap && snapK >= 0) { // lo schermo di prima che si rimpicciolisce e diventa una tessera
     const k = Math.min(1, snapK), e = 1 - Math.pow(1 - k, 3), sc = 1 - e * 0.9, hg = heroGeom();
     const cx = W / 2 + (hg.x - W / 2) * e, cy = H / 2 + (hg.y - H / 2) * e;
@@ -182,11 +246,32 @@ function drawFX(dt) {
 /* ------------------------------------------------------------------ tocco */
 function doTap(x, y) {
   if (phase !== 'play') return;
-  S.init(); const v = E.tap(G); kick = 1; S.tap(E.layerDef(G.L).art); vib(8);
-  spawn(heroOut.x, heroOut.y, 1 + Math.floor(Math.random() * 2), 260);
+  S.init();
+  if (gold && Math.hypot(x - gold.x, y - gold.y) < 46) { collectGold(); return; }
+  combo = Math.min(1, combo + 0.065); comboIdle = 0; G.fx.combo = Math.log10(1 + 3 * combo);
+  const crit = Math.random() < 0.05;
+  const v = E.tap(G, crit ? 1 : 0); kick = crit ? 1.6 : 1; numBump = Math.min(0.4, numBump + (crit ? 0.35 : 0.09));
+  S.tap(E.layerDef(G.L).art); if (crit) { S.crit(); vib([15, 25, 40]); shakePulse = 0.35; } else vib(8);
+  rings.push({ x, y, life: 0, big: crit });
+  spawn(heroOut.x, heroOut.y, (crit ? 10 : 2) + Math.floor(Math.random() * 2), crit ? 520 : 300, crit ? 420 : 280);
+  if (crit) pop(x, y - 50, 'GENIALE! ×10', true);
   pop(x + (Math.random() - 0.5) * 30, y - 20, '+' + fmt(v));
   const vb = $('verb'); vb.classList.add('hit'); setTimeout(() => vb.classList.remove('hit'), 70);
   if (G.L === 1 && G.s.taps >= 5) $('hint').classList.add('hide');
+}
+function collectGold() {
+  const g = gold; gold = null; goldNext = tNow + 45 + Math.random() * 55;
+  S.gold(); vib([30, 40, 30, 40, 80]); kick = 1.4; shakePulse = 0.4;
+  rings.push({ x: g.x, y: g.y, life: 0, big: true });
+  confetti(g.x, g.y, 40);
+  const r = Math.random(); let msg;
+  if (r < 0.45) { buffs.prod = { until: tNow + 20, mul: 7 }; msg = 'CAFFÈ DOPPIO! ×7'; toast('Caffè doppio: tutta la produzione ×7 per 20 secondi'); }
+  else if (r < 0.75) { buffs.tap = { until: tNow + 15, mul: 15 }; msg = 'RIUNIONE ANNULLATA!'; toast('Riunione annullata: ogni tocco vale ×15 per 15 secondi. Tocca!'); }
+  else { const gain = E.lsum(E.unitRate(G) + Math.log10(90), E.tapLog(G) + Math.log10(60)); G.s.u = E.lsum(G.s.u, gain); msg = '+' + fmt(gain); toast('Bonus produttività: +' + fmt(gain) + ' ' + E.layerDef(G.L).unit.toLowerCase()); numBump = 0.4; }
+  pop(g.x, g.y - 30, msg, true);
+}
+function confetti(x, y, n) {
+  for (let i = 0; i < n && parts.length < 760; i++) parts.push({ x, y, vx: (Math.random() - 0.5) * 700, vy: -250 - Math.random() * 500, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 20, life: 0, max: 1.4 + Math.random(), type: 'conf', sz: 7 + Math.random() * 5, hue: Math.random() * 360 });
 }
 $('stage').addEventListener('pointerdown', e => { e.preventDefault(); doTap(e.clientX, e.clientY); });
 
@@ -206,9 +291,17 @@ function buyN(k) {
 }
 function tryBuy(k) {
   let n = buyN(k); if (n <= 0) n = 1;
+  const before = Math.floor(G.s.gens[k].b / 10);
   if (E.buyGen(G, k, n)) {
     S.buy(); vib(12); const r = $('list').querySelector(`[data-g="${k}"]`);
-    if (r) { const b = r.getBoundingClientRect(); pop(b.right - 50, b.top, '+' + n, false); }
+    if (r) { const b = r.getBoundingClientRect(); pop(b.right - 50, b.top, '+' + n, false);
+      r.classList.remove('flash'); void r.offsetWidth; r.classList.add('flash');
+      for (let i = 0; i < Math.min(8, 2 + n); i++) flies.push({ x0: b.right - 50 + (Math.random() - 0.5) * 40, y0: b.top + 20, t: -i * 0.04, dur: 0.45 + Math.random() * 0.15 }); }
+    const after = Math.floor(G.s.gens[k].b / 10);
+    if (after > before) {
+      const nm = E.layerDef(G.L).gens[k]; S.milestone(); vib([20, 40, 60]); const hg = heroGeom();
+      confetti(hg.x, hg.y, 34); pop(hg.x, hg.y - hg.s * 0.3, nm.toUpperCase() + ' ×2!', true); toast(after * 10 + ' ' + nm + ': ora rendono ×' + Math.pow(2, after));
+    }
     updateRows(); return true;
   }
   S.no(); return false;
@@ -218,7 +311,7 @@ function holdStart(fn) { fn(); clearInterval(holdT); let i = 0; holdT = setInter
 ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => $('list').addEventListener(ev, () => clearInterval(holdT)));
 
 function structKey() {
-  const s = G.s; if (tab === 'staff') return 'st' + G.L + s.gens.map(g => g.b > 0 ? 1 : 0).join('') + s.ex;
+  const s = G.s; if (tab === 'staff') return 'st' + G.L + s.gens.map(g => g.b > 0 ? 1 : 0).join('') + s.ex + s.gens.map(g => g.b).join('.');
   if (tab === 'upg') return 'up' + G.L + s.upg.join('') + E.UPG.map((u, i) => s.u >= E.upgCost(G, i) - 2 ? 1 : 0).join('');
   return 'ml' + G.L + s.mail.length + s.ex + s.mail.filter(m => m.read).length;
 }
@@ -228,7 +321,7 @@ function buildRows() {
     for (let k = 0; k < 4; k++) {
       const vis = k === 0 || s.gens[k - 1].b > 0;
       if (!vis) { h += `<div class="row lock"><div class="ic">?</div><div class="tx"><div class="nm">??? </div><div class="sb">Assumi almeno un ${def.gens[k - 1]}</div></div></div>`; break; }
-      h += `<div class="row" data-g="${k}"><div class="ic">${k + 1}</div><div class="tx"><div class="nm">${def.gens[k]}</div><div class="sb" data-sb></div></div>
+      h += `<div class="row" data-g="${k}"><div class="ic">${k + 1}</div><div class="tx"><div class="nm">${def.gens[k]}</div><div class="sb" data-sb></div><div class="ms"><i data-ms></i></div></div>
         <button class="buy" data-buy="${k}"><span class="a" data-a></span><span class="c" data-c></span></button></div>`;
     }
     if (s.ex === 'later') h = exRow() + h;
@@ -256,9 +349,13 @@ function tip() {
   const s = G.s, def = E.layerDef(G.L);
   if (G.L === 1 && s.gens[0].b === 0) return 'Tocca la fotocopiatrice. Con 10 fogli assumi il primo stagista: lavorerà anche quando non tocchi.';
   if (G.L === 1 && s.gens[1].b === 0) return 'Ogni ruolo produce quello sotto: i tutor creano stagisti, gli stagisti creano fogli. Ogni 10 assunti di un ruolo, quel ruolo rende il doppio.';
-  if (s.ex === 'no') return 'Qualcuno in ufficio prima o poi avrà un\'idea strana. Ascoltalo.';
-  if (s.ex === 'on') return 'Questo non dovrebbe funzionare. Funziona. Guarda la barra della capienza.';
-  return 'Tieni premuto ASSUMI per assumere a raffica. Il tasto ×1 in alto cambia quanti ne prendi.';
+  let k = 0; for (let i = 3; i >= 0; i--) if (s.gens[i].b > 0) { k = i; break; }
+  const nx = (Math.floor(s.gens[k].b / 10) + 1) * 10;
+  const goal = `<b>OBIETTIVO:</b> ${nx} × ${def.gens[k]} (${s.gens[k].b}/${nx}) → rendono il doppio.<br>`;
+  if (s.ex === 'no') return goal + 'Qualcuno in ufficio prima o poi avrà un\'idea strana. Ascoltalo.';
+  if (s.ex === 'on') return goal + 'Questo non dovrebbe funzionare. Funziona. Guarda la barra della capienza.';
+  return goal + 'Ogni tanto passa una tazzina d\'oro: toccala.';
+
 }
 function exRow() { const e = E.exDef(G); return `<div class="row ex"><div class="ic" style="background:var(--red);color:#fff">!</div><div class="tx"><div class="nm">${e.title}</div><div class="sb">${e.from}: "${e.yes}?"</div></div><button class="buy" data-ex="1" style="background:var(--red);color:#fff"><span class="a">PROVA</span><span class="c">???</span></button></div>`; }
 function updateRows() {
@@ -269,6 +366,7 @@ function updateRows() {
       const rate = gg.a === NEG ? NEG : gg.a + Math.log10(E.RATE[k]) + E.multLog(G, k);
       const tgt = k === 0 ? def.unit.toLowerCase() : def.gens[k - 1];
       r.querySelector('[data-sb]').innerHTML = `<b>${fmt(gg.a)}</b> · +${fmt(rate, { frac: 1 })} ${tgt}/s` + (gg.b ? ` · ×${Math.pow(2, Math.floor(gg.b / 10))}` : '');
+      r.querySelector('[data-ms]').style.width = ((gg.b % 10) * 10) + '%';
       let n = buyN(k); const mx = n; if (n <= 0) n = 1;
       const cost = E.genCost(G, k, n), ok = s.u >= cost && mx > 0;
       const b = r.querySelector('.buy'); b.classList.toggle('no', !ok);
@@ -283,9 +381,11 @@ function updateRows() {
 let lastNum = '';
 function updateTop() {
   const s = G.s, def = E.layerDef(G.L), T = E.threshold(G.L);
-  if (phase !== 'break') { const n = fmt(s.u); if (n !== lastNum) { $('num').textContent = n; $('num').classList.toggle('long', n.length > 9); lastNum = n; } }
   $('rate').textContent = '+' + fmt(E.unitRate(G), { frac: 1 }) + ' al secondo';
   $('expo').classList.toggle('hide', !E.exOn(G));
+  let bh = ''; if (buffs.prod.until > tNow) bh += `<span class="buff">CAFFÈ ×${buffs.prod.mul} · ${Math.ceil(buffs.prod.until - tNow)}s</span>`;
+  if (buffs.tap.until > tNow) bh += `<span class="buff">TOCCHI ×${buffs.tap.mul} · ${Math.ceil(buffs.tap.until - tNow)}s</span>`;
+  if ($('buffs').innerHTML !== bh) $('buffs').innerHTML = bh;
   const p = E.progress(G); $('capfill').style.width = (p * 100).toFixed(1) + '%'; $('cappct').textContent = Math.floor(p * 100) + '%';
   $('cap').classList.toggle('hot', p > 0.85);
   $('tapv').textContent = '+' + fmt(E.tapLog(G));
@@ -406,6 +506,21 @@ function frame(now) {
   let dt = Math.min(0.1, (now - lastT) / 1000); lastT = now; if (paused) return; tNow += dt;
   kick = Math.max(0, kick - dt * 4.5);
   if (phase === 'play') {
+    // febbre da tocco
+    comboIdle += dt; if (comboIdle > 0.45) combo = Math.max(0, combo - dt * 0.5);
+    G.fx.combo = Math.log10(1 + 3 * combo);
+    G.fx.prod = buffs.prod.until > tNow ? Math.log10(buffs.prod.mul) : 0;
+    G.fx.tap = buffs.tap.until > tNow ? Math.log10(buffs.tap.mul) : 0;
+    const cb = $('combo'); cb.classList.toggle('on', combo > 0.03); cb.classList.toggle('max', combo > 0.98);
+    $('comboF').style.width = (combo * 100) + '%'; $('comboT').textContent = (combo > 0.98 ? 'IN FIAMME ' : 'FEBBRE ') + '×' + (1 + 3 * combo).toFixed(1).replace('.', ',');
+    if (combo > 0.98 && Math.random() < dt * 14) confetti(heroOut.x + (Math.random() - 0.5) * 80, heroOut.y, 1);
+    // tazzina d'oro
+    if (!gold && tNow > goldNext && G.s.gens[0].b > 0) {
+      const left = Math.random() < 0.5; gold = { x: left ? stageR.x - 40 : stageR.x + stageR.w + 40, y0: stageR.y + stageR.h * (0.2 + Math.random() * 0.4), vx: (left ? 1 : -1) * (stageR.w / 8.5), life: 0 };
+      gold.y = gold.y0; S.mail();
+    }
+    if (gold) { gold.life += dt; gold.x += gold.vx * dt; gold.y = gold.y0 + Math.sin(gold.life * 2.2) * 26;
+      if (gold.life > 10) { gold = null; goldNext = tNow + 40 + Math.random() * 50; } }
     E.tick(G, dt);
     const p = E.progress(G);
     shake = shakePulse > 0 ? shakePulse * 8 : (p > 0.85 ? (p - 0.85) * 26 : 0); shakePulse = Math.max(0, shakePulse - dt);
@@ -417,6 +532,12 @@ function frame(now) {
     if (E.broken(G)) startBreak();
     saveT += dt; if (saveT > 5) { saveT = 0; save(); }
   } else if (phase === 'break') breakStep(dt);
+  if (phase !== 'break') {
+    const u = G.s.u;
+    if (u === NEG) dispL = NEG; else if (dispL === NEG || u < dispL) dispL = u; else { dispL += (u - dispL) * Math.min(1, dt * 9); if (u - dispL < 1e-4) dispL = u; }
+    const n = fmt(dispL); if (n !== lastNum) { $('num').textContent = n; $('num').classList.toggle('long', n.length > 9); lastNum = n; }
+  }
+  numBump = Math.max(0, numBump - dt * 1.6); $('num').style.transform = numBump > 0.001 ? `scale(${1 + numBump})` : '';
   $('top').style.transform = shake > 0 ? `translate(${(Math.random() - 0.5) * shake}px,${(Math.random() - 0.5) * shake}px)` : '';
   drawBG(tNow); drawFX(dt);
   uiT += dt;

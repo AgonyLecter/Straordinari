@@ -182,7 +182,8 @@ function exOn(st) { return st.s.ex === 'on'; }
 function unitRate(st) {
   const s = st.s; let p = s.gens[0].a === NEG ? NEG : s.gens[0].a + L10(RATE[0]) + multLog(st, 0);
   if (exOn(st)) { const e = exDef(st); if ((e.type === 'pow' || e.type === 'mix') && p > 0) p = p * (1 + (e.p - 1) * Math.min(1, st.s.exT / 75)); }
-  return lsum(p, tileLog(s.L));
+  const fx = st.fx || {};
+  return lsum(p, tileLog(s.L)) + (fx.prod || 0);
 }
 function tapLog(st) {
   const s = st.s; let t = expLog(s.L);
@@ -190,8 +191,10 @@ function tapLog(st) {
     if (UPG[i].k === 'tap') t += L10(UPG[i].v);
   }
   let pct = 0; for (let i = 0; i < UPG.length; i++) if (s.upg[i] && UPG[i].k === 'tapPct') pct += UPG[i].v;
-  if (pct > 0) t = lsum(t, unitRate(st) + L10(pct));
-  return t;
+  pct += 0.03; // ogni tocco vale sempre almeno il 3% della produzione al secondo
+  t = lsum(t, unitRate(st) + L10(pct));
+  const fx = st.fx || {};
+  return t + (fx.tap || 0) + (fx.combo || 0);
 }
 function cf(L) { return 1 + 0.12 * (L - 1); }   // i livelli alti costano di più
 function genCost(st, k, n) { // costo log10 per comprare n unità del generatore k
@@ -221,7 +224,7 @@ function buyUpg(st, i) {
   if (st.s.upg[i]) return false; const c = upgCost(st, i); if (st.s.u < c) return false;
   st.s.u = lsub(st.s.u, c); st.s.upg[i] = true; return true;
 }
-function tap(st) { const t = tapLog(st); st.s.u = lsum(st.s.u, t); st.s.taps++; st.totalTaps++; return t; }
+function tap(st, extra) { const t = tapLog(st) + (extra || 0); st.s.u = lsum(st.s.u, t); st.s.taps++; st.totalTaps++; return t; }
 
 function tick(st, dt) {
   const s = st.s; s.t += dt;

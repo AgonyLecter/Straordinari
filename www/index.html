@@ -41,6 +41,21 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #expo{background:var(--red);color:#fff;border:2px solid #000;border-radius:6px;padding:0 6px;font-size:10px;letter-spacing:1px;animation:blink .6s steps(2) infinite}
 @keyframes blink{50%{opacity:.35}}
 #cap{margin:10px auto 0;max-width:420px}
+#num{will-change:transform}
+#buffs{display:flex;justify-content:center;gap:6px;flex-wrap:wrap}
+#buffs:not(:empty){margin-top:7px}
+.buff{background:#ffd34a;color:#000;border:2px solid #000;border-radius:8px;padding:1px 8px;font-size:11px;font-weight:700;letter-spacing:.5px;box-shadow:2px 2px 0 #000;animation:pb .45s ease-in-out infinite alternate}
+@keyframes pb{to{transform:scale(1.07)}}
+#combo{position:absolute;left:50%;top:4px;transform:translateX(-50%);width:160px;pointer-events:none;opacity:0;transition:opacity .25s}
+#combo.on{opacity:1}
+#combo .cb{height:10px;border:2px solid #000;border-radius:999px;background:#2a2c3b;overflow:hidden;box-shadow:2px 2px 0 #000}
+#combo .cb i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--acc),#ff3d54)}
+#combo span{display:block;text-align:center;font-family:'Archivo Black';font-size:12px;letter-spacing:1px;margin-bottom:3px;color:#fff;text-shadow:2px 2px 0 #000}
+#combo.max span{color:#ff8a3d;animation:blink .25s steps(2) infinite}
+.ms{height:6px;background:#e9e3d2;border-radius:3px;margin-top:5px;overflow:hidden;border:1.5px solid #000}
+.ms i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+.row.flash{animation:rflash .35s}
+@keyframes rflash{0%{background:var(--acc);transform:scale(1.03)}100%{background:#fff}}
 .capbar{height:16px;border:var(--bd) solid #000;background:#2a2c3b;border-radius:999px;box-shadow:3px 3px 0 #000;overflow:hidden;position:relative}
 .capbar i{position:absolute;left:0;top:0;bottom:0;width:0;background:repeating-linear-gradient(-45deg,var(--acc) 0 10px,var(--acc2) 10px 20px);transition:width .25s;animation:stripes 1s linear infinite;background-size:28px 28px}
 @keyframes stripes{to{background-position:28px 0}}
@@ -147,7 +162,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 .stat{display:flex;justify-content:space-between;font-size:12px;padding:5px 0;color:#444}
 .stat b{color:#000}
 
-#toast{position:fixed;left:50%;top:max(34vh,calc(190px + var(--st)));transform:translateX(-50%);z-index:35;background:#000;color:#fff;border:2px solid var(--acc);border-radius:12px;padding:9px 14px;font-size:12.5px;font-weight:700;max-width:90vw;text-align:center;box-shadow:4px 4px 0 rgba(0,0,0,.5);transition:transform .3s,opacity .3s;opacity:0;pointer-events:none}
+#toast{position:fixed;left:50%;top:calc(6px + var(--st));transform:translateX(-50%);z-index:35;background:#000;color:#fff;border:2px solid var(--acc);border-radius:12px;padding:9px 14px;font-size:12.5px;font-weight:700;max-width:90vw;text-align:center;box-shadow:4px 4px 0 rgba(0,0,0,.5);transition:transform .3s,opacity .3s;opacity:0;pointer-events:none}
 #toast.on{opacity:1;transform:translateX(-50%) translateY(4px)}
 @media (min-aspect-ratio:3/4){#panel{height:40vh}}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important}}
@@ -164,6 +179,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
     </div>
     <div id="num">0</div>
     <div class="uline"><span id="unit">FOGLI</span><span id="rate">0 al secondo</span><span id="expo" class="hide">ESPONENZIALE</span></div>
+    <div id="buffs"></div>
     <div id="cap"><div class="capbar"><i id="capfill"></i></div>
       <div class="caplbl"><span id="caplbl">CAPIENZA UFFICIO</span><span id="cappct">0%</span></div></div>
     <div id="total"></div>
@@ -171,6 +187,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 
   <section id="stage">
     <div id="hint">TOCCA!</div>
+    <div id="combo"><span id="comboT">FEBBRE ×1</span><div class="cb"><i id="comboF"></i></div></div>
     <div id="verb">FOTOCOPIA<small id="tapv">+1</small></div>
   </section>
 

@@ -60,6 +60,9 @@ const S = {
   fanfare() { if (!ac || !on) return; const t = now();
     [[523, 0], [659, 0.12], [784, 0.24], [1046, 0.38]].forEach(([f, d]) => { tone('square', f, t + d, 0.3, 0.12); tone('triangle', f / 2, t + d, 0.4, 0.15); });
     [523, 659, 784, 1046].forEach(f => tone('sawtooth', f, t + 0.55, 1.2, 0.07)); },
+  crit() { if (!ac || !on) return; const t = now(); tone('square', 880, t, 0.08, 0.18); tone('square', 1320, t + 0.06, 0.12, 0.18); tone('sine', 220, t, 0.25, 0.4, 60); noise(t, 0.12, 0.3, 'highpass', 4000); },
+  gold() { if (!ac || !on) return; const t = now(); [784, 988, 1175, 1568, 1976].forEach((f, i) => { tone('triangle', f, t + i * 0.05, 0.3, 0.16); tone('sine', f * 2, t + i * 0.05, 0.2, 0.05); }); },
+  milestone() { if (!ac || !on) return; const t = now(); [523, 784, 1046].forEach((f, i) => tone('square', f, t + i * 0.08, 0.16, 0.13)); tone('sawtooth', 1046, t + 0.25, 0.5, 0.06); noise(t + 0.25, 0.3, 0.12, 'highpass', 6000); },
   click() { if (!ac || !on) return; tone('square', 1200, now(), 0.02, 0.06); }
 };
 root.SND = S;
