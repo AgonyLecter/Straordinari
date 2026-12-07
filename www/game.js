@@ -44,7 +44,8 @@ function load() {
   try { const j = JSON.parse(localStorage.getItem(KEY)); if (j && j.v === 1 && j.s) return j; } catch (e) { }
   return null;
 }
-function save() { try { G.last = Date.now(); localStorage.setItem(KEY, JSON.stringify(G, (k, v) => (v === -Infinity ? '__neg' : v))); } catch (e) { } }
+let wiping = false;
+function save() { if (wiping) return; try { G.last = Date.now(); localStorage.setItem(KEY, JSON.stringify(G, (k, v) => (v === -Infinity ? '__neg' : v))); } catch (e) { } }
 function revive(o) { if (o && typeof o === 'object') for (const k in o) { if (o[k] === '__neg') o[k] = NEG; else revive(o[k]); } return o; }
 G = revive(load());
 let fresh = false;
@@ -525,7 +526,7 @@ $('tSnd').addEventListener('click', () => { G.sound = !G.sound; S.set(G.sound); 
 $('tVib').addEventListener('click', () => { G.haptic = !G.haptic; $('tVib').classList.toggle('on', G.haptic); vib(30); save(); });
 $('rst').addEventListener('click', () => {
   if (!rstArm) { rstArm = 1; $('rst').textContent = 'SICURO?'; $('rst').classList.add('r'); return; }
-  localStorage.removeItem(KEY); location.reload();
+  wiping = true; paused = true; try { localStorage.removeItem(KEY); } catch (e) { } location.reload();
 });
 
 /* ------------------------------------------------------------------ fuori ufficio */
