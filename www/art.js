@@ -280,7 +280,7 @@ function drawPart(c, type, sz, acc, hue) {
 /* omino da ufficio (il personale che riempie la stanza) */
 const SKIN = ['#f1c7a1', '#c98d63', '#8a5a3c', '#ffdcb8', '#e0a87e'];
 const SHIRT = ['#f3efe4', '#9fc3ff', '#ffffff', '#c9c3b3', '#ffd0d8'];
-function person(c, x, y, sc, t, ph, acc, carry, walk) {
+function person(c, x, y, sc, t, ph, acc, carry, walk, cap) {
   const b = walk ? Math.abs(Math.sin(t * 9 + ph)) * 2.2 * sc : Math.sin(t * 3 + ph) * 0.8 * sc;
   const i = Math.floor(ph * 7) % 5;
   c.save(); c.translate(x, y - b);
@@ -295,6 +295,7 @@ function person(c, x, y, sc, t, ph, acc, carry, walk) {
   // testa
   c.fillStyle = SKIN[(i + 2) % 5]; c.beginPath(); c.arc(0, -21 * sc, 4.4 * sc, 0, TAU); c.fill(); c.stroke();
   c.fillStyle = '#2a1d14'; c.beginPath(); c.arc(0, -22.5 * sc, 4.4 * sc, Math.PI, TAU); c.fill();
+  if (cap) { c.fillStyle = '#ff3d54'; c.beginPath(); c.arc(0, -23 * sc, 4.8 * sc, Math.PI, TAU); c.fill(); c.stroke(); c.fillRect(0, -23.5 * sc, 7 * sc, 1.8 * sc); c.fillStyle = '#fff'; c.font = `bold ${5 * sc}px "Space Mono"`; c.textAlign = 'center'; c.fillText('7', 0, -12 * sc); }
   if (carry) { c.fillStyle = '#fffdf4'; c.fillRect(3 * sc, -19 * sc, 7 * sc, 9 * sc); c.strokeRect(3 * sc, -19 * sc, 7 * sc, 9 * sc); }
   c.restore();
 }

@@ -76,10 +76,10 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #panel{flex:0 0 auto;height:44vh;max-height:430px;min-height:250px;background:var(--paper);color:var(--ink);border:var(--bd) solid #000;border-bottom:0;border-radius:22px 22px 0 0;
   box-shadow:0 -4px 0 #000;margin:0 -4px;display:flex;flex-direction:column;overflow:hidden;position:relative}
 #tabs{display:flex;gap:6px;padding:10px 10px 8px;border-bottom:var(--bd) solid #000;background:var(--paper2);align-items:center}
-.tab{flex:1;padding:7px 4px;border:2px solid #000;border-radius:10px;font-weight:700;font-size:11px;letter-spacing:1px;background:var(--paper);position:relative;white-space:nowrap}
+.tab{flex:1;padding:7px 2px;border:2px solid #000;border-radius:10px;font-weight:700;font-size:10.5px;letter-spacing:.3px;background:var(--paper);position:relative;white-space:nowrap}
 .tab.on{background:#000;color:var(--acc)}
 .tab .bdg{position:absolute;top:-8px;right:-6px;background:var(--red);color:#fff;border:2px solid #000;border-radius:999px;font-size:10px;min-width:20px;height:20px;line-height:16px;padding:0 4px}
-#mode{flex:0 0 auto;padding:7px 8px;border:2px solid #000;border-radius:10px;font-family:'Archivo Black';font-size:11px;background:var(--acc);min-width:52px}
+#mode{flex:0 0 auto;padding:7px 6px;border:2px solid #000;border-radius:10px;font-family:'Archivo Black';font-size:11px;background:var(--acc);min-width:44px}
 #list{flex:1;overflow-y:auto;padding:10px 10px calc(14px + var(--sb));-webkit-overflow-scrolling:touch;touch-action:pan-y}
 .row{display:flex;align-items:center;gap:10px;background:#fff;border:2px solid #000;border-radius:14px;padding:9px;margin-bottom:9px;box-shadow:3px 3px 0 #000;position:relative}
 .row .ic{width:44px;height:44px;flex:0 0 auto;border:2px solid #000;border-radius:11px;background:var(--acc);display:grid;place-items:center;font-family:'Archivo Black';font-size:17px;position:relative;overflow:hidden}
@@ -162,6 +162,25 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 .stat{display:flex;justify-content:space-between;font-size:12px;padding:5px 0;color:#444}
 .stat b{color:#000}
 
+#achb{position:fixed;left:50%;top:calc(10px + var(--st));transform:translate(-50%,-160%);z-index:36;display:flex;gap:10px;align-items:center;background:var(--paper);color:var(--ink);border:3px solid #000;border-radius:16px;box-shadow:5px 5px 0 #000;padding:8px 14px 8px 8px;min-width:260px;max-width:92vw;transition:transform .45s cubic-bezier(.2,1.5,.4,1);pointer-events:none}
+#achb.on{transform:translate(-50%,0)}
+#achb .md{width:44px;height:44px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3a8,#e0a600);border:3px solid #000;display:grid;place-items:center;font-size:20px;flex:0 0 auto}
+#achb small{display:block;font-size:9.5px;letter-spacing:1.5px;font-weight:700;color:#a07000}
+#achb b{display:block;font-family:'Archivo Black';font-size:15px;line-height:1.1}
+#achb span{display:block;font-size:11px;color:#555}
+#inBig{font-family:'Archivo Black';font-size:40px;line-height:1;margin:8px 0 10px;color:#000;text-shadow:3px 3px 0 var(--acc)}
+.sec{font-family:'Archivo Black';font-size:13px;letter-spacing:1px;margin:14px 2px 8px;display:flex;justify-content:space-between;align-items:center}
+.sec small{font-family:'Space Mono';font-weight:700;font-size:11px;color:#666;letter-spacing:0}
+.quit{background:#000;color:#fff;border:2px solid #000;border-radius:16px;padding:14px;box-shadow:3px 3px 0 var(--red)}
+.quit .big{font-family:'Archivo Black';font-size:30px;color:var(--acc);line-height:1}
+.quit p{font-size:12px;line-height:1.45;color:#ccc;margin:6px 0 10px}
+.quit .btn{width:100%}
+.quit .btn.off{background:#444;color:#999;box-shadow:none}
+.medals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.mdl{overflow-wrap:anywhere;hyphens:auto;background:#fff;border:2px solid #000;border-radius:12px;padding:7px 3px;text-align:center;font-size:9.5px;font-weight:700;line-height:1.2;min-height:78px}
+.mdl i{display:block;width:30px;height:30px;margin:0 auto 4px;border-radius:50%;border:2px solid #000;background:radial-gradient(circle at 35% 30%,#fff3a8,#e0a600);font-style:normal;line-height:26px;font-size:14px}
+.mdl.no{background:#e9e3d2;color:#999}
+.mdl.no i{background:#cfc8b6}
 #toast{position:fixed;left:50%;top:calc(6px + var(--st));transform:translateX(-50%);z-index:35;background:#000;color:#fff;border:2px solid var(--acc);border-radius:12px;padding:9px 14px;font-size:12.5px;font-weight:700;max-width:90vw;text-align:center;box-shadow:4px 4px 0 rgba(0,0,0,.5);transition:transform .3s,opacity .3s;opacity:0;pointer-events:none}
 #toast.on{opacity:1;transform:translateX(-50%) translateY(4px)}
 @media (min-aspect-ratio:3/4){#panel{height:40vh}}
@@ -193,9 +212,10 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 
   <section id="panel">
     <div id="tabs">
-      <button class="tab on" data-t="staff">PERSONALE</button>
-      <button class="tab" data-t="upg">MIGLIORIE<span class="bdg hide" id="bdgU"></span></button>
+      <button class="tab on" data-t="staff">STAFF</button>
+      <button class="tab" data-t="upg">EXTRA<span class="bdg hide" id="bdgU"></span></button>
       <button class="tab" data-t="mail">POSTA<span class="bdg hide" id="bdgM"></span></button>
+      <button class="tab" data-t="car">CARRIERA<span class="bdg hide" id="bdgC"></span></button>
       <button id="mode">×1</button>
     </div>
     <div id="list"></div>
@@ -239,13 +259,20 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
   <div class="card punch">
     <div class="ln"><span>DIPENDENTE</span><b id="iWho">NUOVO ASSUNTO</b></div>
     <div class="ln"><span>RUOLO</span><b id="iRole">STAGISTA</b></div>
-    <div class="ln" style="border:0"><span>ORARIO</span><b>∞</b></div>
+    <div class="ln" style="border:0"><span>ORARIO</span><b id="iInf">∞</b></div>
   </div>
   <button class="btn" id="go">TIMBRA IL CARTELLINO</button>
   <div class="cred">CREATO DA AGONYAPP</div>
 </div>
 
 <div id="toast"></div>
+<div id="achb"><div class="md">★</div><div><small>ENCOMIO SBLOCCATO</small><b id="achN"></b><span id="achD"></span></div></div>
+
+<div id="info" class="ov hide"><div class="card" style="text-align:center">
+  <div class="from" id="inFrom"></div><h2 id="inTitle"></h2>
+  <div id="inBig"></div><p id="inBody"></p>
+  <div class="btns"><button class="btn" id="inGo">OK</button></div>
+</div></div>
 
 <script src="engine.js"></script>
 <script src="art.js"></script>

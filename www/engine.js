@@ -156,19 +156,54 @@ function upgDesc(i) {
   const n = Math.round(u.v * 100); return 'Ogni tocco aggiunge ' + (n === 8 || n === 11 ? 'l\'' : 'il ') + n + '% della produzione/s';
 }
 
+/* ------------------------------------------------------------------ carriera permanente (dimissioni) */
+const PERM = [
+  { id: 'prod', name: 'Aumento di stipendio', desc: 'Tutta la produzione ×1,6 per livello', base: 1, grow: 2, max: 60 },
+  { id: 'tap', name: 'Dito d\'oro', desc: 'Il tocco vale ×2 per livello', base: 1, grow: 2, max: 60 },
+  { id: 'start', name: 'Raccomandazione', desc: 'Ricominci con 10 stagisti in più e il primo tutor', base: 2, grow: 3, max: 5 },
+  { id: 'ex', name: 'Intuito', desc: 'L\'idea strana arriva prima', base: 3, grow: 2, max: 4 },
+  { id: 'gold', name: 'Macchinetta nuova', desc: 'Tazzine d\'oro più frequenti e bonus più lunghi', base: 2, grow: 2, max: 4 },
+  { id: 'combo', name: 'Adrenalina', desc: 'La febbre scende più piano e arriva a ×1 in più', base: 2, grow: 2, max: 4 },
+  { id: 'crit', name: 'Lampo di genio', desc: '+2% di colpi geniali, che valgono anche di più', base: 2, grow: 2, max: 5 },
+  { id: 'off', name: 'Smart working', desc: '+4 ore di lavoro mentre sei via', base: 3, grow: 2, max: 4 },
+  { id: 'auto', name: 'Segretaria', desc: 'Assume il personale da sola (si può spegnere)', base: 5, grow: 1, max: 1 }
+];
+const plv = (st, id) => (st.perm && st.perm[id]) || 0;
+function permCost(st, id) { const p = PERM.find(x => x.id === id); return Math.round(p.base * Math.pow(p.grow, plv(st, id))); }
+function buyPerm(st, id) {
+  const p = PERM.find(x => x.id === id); if (plv(st, id) >= p.max) return false;
+  const c = permCost(st, id); if (st.tfr < c) return false;
+  st.tfr -= c; st.perm[id] = plv(st, id) + 1; return true;
+}
+function achCount(st) { return st.ach ? Object.keys(st.ach).length : 0; }
+function bonusLog(st) { return L10(1 + 0.1 * (st.tfrTot || 0)) + plv(st, 'prod') * L10(1.6) + achCount(st) * L10(1.03); }
+function tfrGain(st) { const L = st.L; if (L < 3) return 0; return Math.floor(Math.pow(2.2, L - 1) * (0.5 + progress(st))); }
+function prestige(st) {
+  const g = tfrGain(st); if (g <= 0) return 0;
+  st.tfr += g; st.tfrTot += g; st.prest++; st.L = 1; st.s = newLayerState(1); st.runStart = Date.now();
+  applyStart(st); return g;
+}
+function applyStart(st) {
+  const n = 10 * plv(st, 'start'); if (!n) return;
+  st.s.gens[0].b = n; st.s.gens[0].a = L10(n); st.s.gens[1].b = 1; st.s.gens[1].a = 0; st.s.u = 1.5;
+}
+
 function newLayerState(L) {
   return { L, u: NEG, best: NEG, gens: [0, 1, 2, 3].map(() => ({ a: NEG, b: 0 })), upg: [false, false, false, false, false, false],
     ex: 'no', exT: 0, mail: [], t: 0, taps: 0 };
 }
+function extras() { return { tfr: 0, tfrTot: 0, perm: {}, ach: {}, prest: 0, st: { crit: 0, gold: 0, decl: 0, s7: 0, chip: 0 }, day: { d: '', streak: 0, until: 0 }, auto: true, runStart: Date.now() }; }
+function migrate(st) { const e = extras(); for (const k in e) if (st[k] === undefined) st[k] = e[k]; for (const k in e.st) if (st.st[k] === undefined) st.st[k] = 0; return st; }
 function newGame() {
-  return { v: 1, L: 1, s: newLayerState(1), done: 0, totalTaps: 0, start: Date.now(), last: Date.now(), sound: true, haptic: true, seen: {} };
+  return { v: 1, L: 1, s: newLayerState(1), done: 0, totalTaps: 0, start: Date.now(), last: Date.now(), sound: true, haptic: true, seen: {}, ...extras() };
 }
 
-function expLog(L) { return (L - 1) * L10(2); }            // bonus esperienza dai livelli completati
+function expLog(L) { return (L - 1) * L10(2); }
+let BONUS = 0; // calcolato una volta per frame            // bonus esperienza dai livelli completati
 function tileLog(L) { return L <= 1 ? NEG : L10(0.5) + (L - 2) * L10(1.6); } // il livello precedente lavora da solo
 
 function multLog(st, k) { // k = 0..3
-  const s = st.s; let m = expLog(s.L) + Math.floor(s.gens[k].b / 10) * L10(2);
+  const s = st.s; let m = expLog(s.L) + bonusLog(st) + Math.floor(s.gens[k].b / 10) * L10(2);
   for (let i = 0; i < UPG.length; i++) if (s.upg[i]) {
     if (UPG[i].k === 'all') m += L10(UPG[i].v);
     if (UPG[i].k === 't1' && k === 0) m += L10(UPG[i].v);
@@ -186,7 +221,7 @@ function unitRate(st) {
   return lsum(p, tileLog(s.L)) + (fx.prod || 0);
 }
 function tapLog(st) {
-  const s = st.s; let t = expLog(s.L);
+  const s = st.s; let t = expLog(s.L) + bonusLog(st) + plv(st, 'tap') * L10(2);
   for (let i = 0; i < UPG.length; i++) if (s.upg[i]) {
     if (UPG[i].k === 'tap') t += L10(UPG[i].v);
   }
@@ -243,7 +278,7 @@ function tick(st, dt) {
   }
   if (s.u > s.best) s.best = s.u;
 }
-function exReady(st) { const s = st.s; return s.ex === 'no' && s.gens[0].b >= exDef(st).need && s.best >= threshold(s.L) * 0.3; }
+function exReady(st) { const s = st.s; return s.ex === 'no' && s.gens[0].b >= exDef(st).need && s.best >= threshold(s.L) * (0.3 - 0.045 * plv(st, 'ex')); }
 function progress(st) { const T = threshold(st.s.L); return st.s.u === NEG ? 0 : Math.max(0, Math.min(1, st.s.u / T)); }
 function broken(st) { return st.s.u >= threshold(st.s.L); }
 function promote(st) { st.done = Math.max(st.done, st.s.L); st.L = st.s.L + 1; st.s = newLayerState(st.L); }
@@ -269,7 +304,7 @@ function fmt(l, opt) {
 }
 
 const api = { NEG, lsum, lsub, lg, LAYERS, layerDef, threshold, convLog, baseLog, RATE, C0, G, UPG, upgName, upgDesc,
-  newGame, newLayerState, multLog, unitRate, tapLog, genCost, maxBuy, buyGen, upgCost, buyUpg, tap, tick,
+  newGame, newLayerState, PERM, plv, permCost, buyPerm, achCount, bonusLog, tfrGain, prestige, migrate, applyStart, multLog, unitRate, tapLog, genCost, maxBuy, buyGen, upgCost, buyUpg, tap, tick,
   exReady, exDef, exOn, progress, broken, promote, fmt, tileLog, expLog };
 if (typeof module !== 'undefined') module.exports = api; else root.ENG = api;
 })(this);
